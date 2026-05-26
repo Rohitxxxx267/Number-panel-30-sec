@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Force-Win — Full Panel Sniper v12.0</title>
+<style>
+:root{--bg:#020205;--fg:#eef;--muted:#5c6b82;--card:#0a0a14;--ylw:#ffd60a;--grn:#52c41a;--red:#ff4d4f;--bdr:#1a1a3a;--neon:#00ffff;--gold:#d4af37;--purple:#bc77ff}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font-family:Arial,sans-serif;padding:15px}
+h2{margin:0 0 10px;text-align:center;color:var(--gold);text-transform:uppercase;letter-spacing:2px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.card{background:var(--card);padding:15px;border-radius:12px;border:2px solid var(--bdr);min-width:240px;flex:1;text-align:center}
+.mono{font-family:monospace;font-size:14px}
+.highlight{color:var(--ylw);font-weight:700;text-shadow:0 0 10px var(--ylw)}
+.neon-txt{color:var(--neon);font-weight:700;text-shadow:0 0 10px var(--neon)}
+.win{color:var(--grn);font-weight:700}
+.loss{color:var(--red);font-weight:700}
+.status-box{padding:10px;border-radius:8px;text-align:center;font-weight:700;margin-bottom:10px;background:#520308;color:#fff;border:1px solid var(--red);box-shadow:0 0 15px rgba(255,77,79,0.3)}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{border:1px solid var(--bdr);padding:6px;text-align:center}
+.pred-val{font-size:36px;margin:8px 0;font-weight:bold;text-transform:uppercase}
+</style>
+</head>
+<body>
+
+<h2>Force-Win — Full Panel Sniper v12.0 (30S)</h2>
+
+<div id="lockStatusBox" class="status-box">🛡️ GLADIATOR v12.0: 3-AXIS COMBAT MODE ACTIVE</div>
+
+<div class="row">
+  <div class="card" style="border-color: var(--neon)">
+    <b style="color:var(--neon)">🎯 SIZE SIGNAL</b>
+    <div id="sizePredBox" class="pred-val neon-txt">—</div>
+    <div style="font-size:12px;color:var(--muted)" id="sizeEngineTxt">Gladiator Engine</div>
+  </div>
+  
+  <div class="card" style="border-color: var(--purple)">
+    <b style="color:var(--purple)">🎨 COLOR SIGNAL</b>
+    <div id="colorPredBox" class="pred-val" style="color:var(--purple)">—</div>
+    <div style="font-size:12px;color:var(--muted)" id="colorEngineTxt">Volume Engine</div>
+  </div>
+
+  <div class="card" style="border-color: var(--gold)">
+    <b style="color:var(--gold)">🔢 2-DIGIT SNIPER</b>
+    <div id="numPredBox" class="pred-val highlight" style="letter-spacing: 4px;">—</div>
+    <div style="font-size:12px;color:var(--muted)">Delta Variance Nums</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:12px;">
+  <div class="card" style="text-align:left; padding:10px 15px;">
+    <b>Size Multiplier:</b> <span id="betLevel" class="win">Level 1</span> | 
+    <b>Last Server Trend:</b> <span id="chaosTxt" class="highlight">Analyzing...</span>
+  </div>
+</div>
+
+<div style="margin-top:12px;" class="card" style="text-align:left;">
+  <b>Live Feed (Last 30 Numbers)</b><br>
+  <div id="mem" class="mono" style="color:var(--muted); word-break: break-all; margin-top:5px;">—</div>
+</div>
+
+<table class="mono">
+  <thead>
+    <tr><th>Period</th><th>Size Pred</th><th>Color Pred</th><th>Numbers</th><th>Actual Result</th><th>Status</th></tr>
+  </thead>
+  <tbody id="logBody"></tbody>
+</table>
+
+<script>
+(async function(){
+const API_BASE='https://draw.ar-lottery01.com/WinGo/WinGo_30S';
+const REFRESH_MS=1500;
+let store = { 
+  lastPeriod: null, 
+  lossStreak: 0, 
+  nextSize: "—",
+  nextColor: "—",
+  nextNumbers: "—",
+  sizeEngine: "Gladiator Core",
+  colorEngine: "Color Core"
+};
+
+const sizePredBox=document.getElementById('sizePredBox');
+const colorPredBox=document.getElementById('colorPredBox');
+const numPredBox=document.getElementById('numPredBox');
+const sizeEngineTxt=document.getElementById('sizeEngineTxt');
+const colorEngineTxt=document.getElementById('colorEngineTxt');
+const memEl=document.getElementById('mem');
+const logBody=document.getElementById('logBody');
+const betLevelEl=document.getElementById('betLevel');
+const chaosTxt=document.getElementById('chaosTxt');
+
+function sizeOf(n){return n >= 5 ? 'Big' : 'Small';}
+function colorOf(n){
+  if(n === 0) return 'Red+V';
+  if(n === 5) return 'Green+V';
+  return (n % 2 === 0) ? 'Red' : 'Green';
+}
+function getLevelStake(level) {
+  const stakes = [10, 30, 90, 270, 810, 2430];
+  return stakes[level] || 10;
+}
+
+function calculateAdvancedPredictions(results) {
+  let n0 = results[0];
+  let n1 = results[1];
+  let s0 = sizeOf(n0);
+  let s1 = sizeOf(n1);
+  let c0 = colorOf(n0);
+  let c1 = colorOf(n1);
+
+  let delta = Math.abs(n0 - n1);
+  let sum = n0 + n1;
+  
+  // --- 1. साइज का पक्का पुराना ग्लेडिएटर दिमाग ---
+  let finalSize = 'Big';
+  let sEngine = "Gladiator Fallback";
+  if (s0 !== s1) {
+    if (sum % 2 === 0) { finalSize = s0; sEngine = "Chop-Counter Rev"; } 
+    else { finalSize = s0 === 'Big' ? 'Small' : 'Big'; sEngine = "Chop-Counter Cont"; }
+  } else if (n0 === n1) {
+    finalSize = n0 >= 5 ? 'Small' : 'Big'; sEngine = "Mirror Fracture";
+  } else if (s0 === s1 && s1 === sizeOf(results[2])) {
+    finalSize = s0; sEngine = "Dragon Lock";
+  } else {
+    finalSize = n0 >= 5 ? 'Small' : 'Big';
+  }
+
+  // --- 2. कलर का स्वतंत्र और अचूक लॉजिक ---
+  let finalColor = "Green";
+  let cEngine = "Color Balance";
+  
+  // अगर कलर जिग-जैग चल रहा हो (Red -> Green -> Red)
+  if (c0.replace('+V','') !== c1.replace('+V','')) {
+    finalColor = c0.includes("Green") ? "Red" : "Green";
+    cEngine = "Color Zig-Zag";
+  } else {
+    // अगर कलर रिपीट हो रहा हो
+    finalColor = c0.includes("Green") ? "Green" : "Red";
+    cEngine = "Color Stream";
+  }
+
+  // वॉयलेट रिस्क प्रोटेक्शन
+  if (n0 === 0 || n0 === 5) {
+    finalColor = n0 === 0 ? "Green" : "Red"; // वॉयलेट के बाद अक्सर कलर पलटता है
+    cEngine = "Violet Correction";
+  }
+
+  // --- 3. 2-डिजिट नंबर स्नाइपर (साइज और कलर का परफेक्ट मिलन) ---
+  let finalNums = [];
+  let baseColor = finalColor;
+  
+  if (finalSize === 'Big') {
+    if (baseColor === "Red") finalNums = [6, 8];
+    else if (baseColor === "Green") finalNums = [7, 9];
+    else finalNums = [5, 7]; // Safe-side mix
+  } else {
+    if (baseColor === "Red") finalNums = [2, 4];
+    else if (baseColor === "Green") finalNums = [1, 3];
+    else finalNums = [0, 2];
+  }
+
+  return { size: finalSize, color: finalColor, nums: finalNums.join(','), sMode: sEngine, cMode: cEngine };
+}
+
+function updateUI(results){
+  memEl.textContent = results.slice(0,30).join(' , ');
+  betLevelEl.textContent = `Level ${store.lossStreak + 1} (₹${getLevelStake(store.lossStreak)})`;
+  
+  sizeEngineTxt.textContent = store.sizeEngine;
+  colorEngineTxt.textContent = store.colorEngine;
+  chaosTxt.textContent = `Last Num: ${results[0]} (${sizeOf(results[0])}/${colorOf(results[0])})`;
+
+  let stake = getLevelStake(store.lossStreak);
+  
+  // तीनों बड़े विज़ुअल बॉक्स अपडेट
+  sizePredBox.innerHTML = `${store.nextSize} <span style="font-size:12px;color:var(--muted)">[₹${stake}]</span>`;
+  colorPredBox.textContent = store.nextColor;
+  numPredBox.textContent = store.nextNumbers;
+
+  // कलर बॉक्स का बैकग्राउंड और टेक्स्ट निखारना
+  if(store.nextColor === "Red") {
+    colorPredBox.style.color = "var(--red)";
+    colorPredBox.style.textShadow = "0 0 15px var(--red)";
+  } else if(store.nextColor === "Green") {
+    colorPredBox.style.color = "var(--grn)";
+    colorPredBox.style.textShadow = "0 0 15px var(--grn)";
+  } else {
+    colorPredBox.style.color = "var(--purple)";
+    colorPredBox.style.textShadow = "0 0 15px var(--purple)";
+  }
+}
+
+function addLog(period, sPred, cPred, nPred, actualNum, isSizeWin){
+  const tr=document.createElement('tr');
+  let actS = sizeOf(actualNum);
+  let actC = colorOf(actualNum);
+  let resultText = isSizeWin ? '<span class="win">⚔️ SIZE WIN</span>' : '<span class="loss">🛡️ ADJUST</span>';
+  
+  // एक्स्ट्रा चेक: क्या कलर या नंबर सही निकले?
+  if (!isSizeWin && actC.includes(cPred)) {
+    resultText = '<span class="highlight">🎨 COLOR SAVE</span>';
+  }
+  
+  tr.innerHTML=`<td>${period}</td><td class="neon-txt">${sPred}</td><td>${cPred}</td><td class="highlight">${nPred}</td><td>${actualNum} (${actS}/${actC})</td><td>${resultText}</td>`;
+  logBody.insertBefore(tr,logBody.firstChild);
+}
+
+async function fetchResults(){
+  try{
+    const res=await fetch(API_BASE+'/GetHistoryIssuePage.json?t='+Date.now(),{cache:'no-store'});
+    const j=await res.json();
+    const list=j?.data?.list||[];
+    let parsed = [];
+    for(let i=0; i<list.length; i++) {
+      let v = parseInt(list[i].number, 10);
+      if(!isNaN(v)) parsed.push(v);
+    }
+    return {results: parsed, period: list[0]?.issueNumber};
+  }catch(e){return {results:[],period:null};}
+}
+
+async function tick(){
+  const {results,period}=await fetchResults();
+  if(!results.length || !period) return;
+
+  if(period !== store.lastPeriod){
+    if (store.nextSize !== "—") {
+      const isSizeWin = (store.nextSize === sizeOf(results[0]));
+      addLog(store.lastPeriod, store.nextSize, store.nextColor, store.nextNumbers, results[0], isSizeWin);
+      
+      if(isSizeWin){
+        store.lossStreak = 0;
+      } else {
+        store.lossStreak++;
+        if(store.lossStreak >= 6) { store.lossStreak = 0; } // सेफ्टी कैप
+      }
+    }
+
+    let analysis = calculateAdvancedPredictions(results);
+    store.nextSize = analysis.size;
+    store.nextColor = analysis.color;
+    store.nextNumbers = analysis.nums;
+    store.sizeEngine = analysis.sMode;
+    store.colorEngine = analysis.cMode;
+
+    updateUI(results);
+    store.lastPeriod = period;
+  }
+}
+
+setInterval(tick, REFRESH_MS);
+tick();
+})();
+</script>
+</body>
+</html>
